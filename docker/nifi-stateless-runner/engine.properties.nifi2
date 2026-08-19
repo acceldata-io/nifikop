@@ -1,0 +1,20 @@
+# Stateless NiFi engine configuration -- NiFi 2.x standalone assembly.
+#
+# The 2.x engine ships separately from the server distribution, so the NAR and extension
+# directories point into the assembly rather than into a NiFi server install.
+#
+# Everything that varies per run is appended at start-up by entrypoint.sh:
+#   nifi.stateless.working.directory              from NIFI_BATCH_WORK_DIR
+#   nifi.stateless.content.repository.directory   from NIFI_BATCH_CONTENT_REPO_DIR (optional)
+#   nifi.stateless.sensitive.props.key            from NIFI_BATCH_SENSITIVE_PROPS_KEY (optional)
+
+nifi.stateless.nar.directory=/opt/nifi-stateless/lib
+nifi.stateless.extensions.directory=/opt/nifi-stateless/extensions
+
+# Emit a status line on this interval. Batch runs have no UI, so these lines and the
+# reporting tasks configured per flow are the only visibility into a run in progress.
+nifi.stateless.status.task.interval=30 sec
+
+# NOTE: no extension client is configured on purpose. The assembly can download missing NARs
+# from Maven Central at run time, but that would make every batch run depend on outbound
+# internet. Required NARs are baked into the image instead.
