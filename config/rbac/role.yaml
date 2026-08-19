@@ -40,6 +40,24 @@ rules:
   - update
   - watch
 - apiGroups:
+  - batch
+  resources:
+  - jobs
+  verbs:
+  - create
+  - delete
+  - get
+  - list
+  - patch
+  - update
+  - watch
+- apiGroups:
+  - batch
+  resources:
+  - jobs/status
+  verbs:
+  - get
+- apiGroups:
   - cert-manager.io
   resources:
   - certificates
@@ -56,6 +74,7 @@ rules:
 - apiGroups:
   - nifi.konpyutaika.com
   resources:
+  - nifibatchjobs
   - nificlusters
   - nificonnections
   - nifidataflows
@@ -76,17 +95,20 @@ rules:
 - apiGroups:
   - nifi.konpyutaika.com
   resources:
-  - nificlusters/finalizers
-  - nifidataflows/finalizers
+  - nifibatchjobs/finalizers
+  - nificonnections/finalizers
+  - nifinodegroupautoscalers/finalizers
+  - nifiparametercontexts/finalizers
+  - nifiregistryclients/finalizers
+  - nifiresources/finalizers
+  - nifiusergroups/finalizers
+  - nifiusers/finalizers
   verbs:
-  - create
-  - delete
-  - get
-  - patch
   - update
 - apiGroups:
   - nifi.konpyutaika.com
   resources:
+  - nifibatchjobs/status
   - nificlusters/status
   - nificonnections/status
   - nifidataflows/status
@@ -103,14 +125,13 @@ rules:
 - apiGroups:
   - nifi.konpyutaika.com
   resources:
-  - nificonnections/finalizers
-  - nifinodegroupautoscalers/finalizers
-  - nifiparametercontexts/finalizers
-  - nifiregistryclients/finalizers
-  - nifiresources/finalizers
-  - nifiusergroups/finalizers
-  - nifiusers/finalizers
+  - nificlusters/finalizers
+  - nifidataflows/finalizers
   verbs:
+  - create
+  - delete
+  - get
+  - patch
   - update
 - apiGroups:
   - policy

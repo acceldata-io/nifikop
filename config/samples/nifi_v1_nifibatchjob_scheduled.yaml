@@ -1,0 +1,58 @@
+---
+# A recurring batch job. Because spec.schedule is set, this resource is a scheduler: it
+# creates a child NifiBatchJob per firing and never executes a dataflow itself. Each child
+# is a first-class API object, so every run is individually inspectable:
+#
+#   kubectl get nifibatchjobs -l nifi.konpyutaika.com/batch-schedule=nightly-orders-rollup
+apiVersion: nifi.konpyutaika.com/v1
+kind: NifiBatchJob
+metadata:
+  name: nightly-orders-rollup
+  namespace: nifi
+spec:
+  schedule:
+    cron: "0 2 * * *"
+    timeZone: Asia/Kolkata
+    # Forbid is the safe default for batch: an overrunning run should delay its successor,
+    # not double it.
+    concurrencyPolicy: Forbid
+    # A firing more than an hour late is skipped rather than started. Without this, an
+    # operator outage is followed by a stampede of catch-up runs.
+    startingDeadlineSeconds: 3600
+    successfulRunsHistoryLimit: 3
+    failedRunsHistoryLimit: 5
+    suspend: false
+
+  flow:
+    registryClientRef:
+      name: prod-registry
+    bucketId: 6d5f9c1e-3b7a-4f28-9c31-0a1b2c3d4e5f
+    flowId: 4b2e7c9a-1d38-4a67-b5f0-9e8d7c6b5a43
+    flowVersion: 12
+
+  parameters:
+    - name: lookback_days
+      context: BatchContext
+      value: "1"
+
+  engine:
+    image: your-registry/nifi-stateless-runner:1.28.1
+    failurePortNames:
+      - failure
+    contentRepositoryStorage: 10Gi
+
+  runPolicy:
+    backoffLimit: 1
+    activeDeadlineSeconds: 3600
+    ttlSecondsAfterFinished: 1800
+    maxConcurrentRuns: 1
+
+  podConfig:
+    serviceAccountName: nifi-batch
+    resourcesRequirements:
+      requests:
+        cpu: "1"
+        memory: 2Gi
+      limits:
+        cpu: "2"
+        memory: 4Gi

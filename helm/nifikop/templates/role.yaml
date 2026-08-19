@@ -90,8 +90,11 @@ rules:
   - "nifinodegroupautoscalers"
   - "nificonnections"
   - "nifiresources"
+  - "nifibatchjobs"
   - "nifiusers/finalizers"
   - "nificlusters/finalizers"
+  - "nifibatchjobs/finalizers"
+  - "nifibatchjobs/status"
   verbs:
   - create
   - delete
@@ -101,6 +104,24 @@ rules:
   - update
   - watch
   - deletecollection
+- apiGroups:
+  - batch
+  resources:
+  - jobs
+  verbs:
+  - create
+  - delete
+  - get
+  - list
+  - patch
+  - update
+  - watch
+- apiGroups:
+  - batch
+  resources:
+  - jobs/status
+  verbs:
+  - get
 - apiGroups:
   - autoscaling
   resources:
