@@ -1,0 +1,79 @@
+# NiFi Registry -- the versioned flow store.
+#
+# In the demo this is the "artifact repository": a flow is registered here once, and batch runs
+# pull it by bucketId/flowId/version. That is the NiFi equivalent of a versioned Spark JAR.
+#
+# HTTP, no TLS, no auth. Deliberate for a demo: it keeps the moving parts visible. Production
+# would be TLS with the runner holding a client cert -- see the commented extraProperties block
+# in the NifiBatchJob for exactly which properties that needs.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: nifi-registry
+  namespace: nifi-demo
+  labels: {app: nifi-registry}
+spec:
+  replicas: 1
+  selector:
+    matchLabels: {app: nifi-registry}
+  template:
+    metadata:
+      labels: {app: nifi-registry}
+    spec:
+      securityContext:
+        fsGroup: 1000
+      containers:
+        - name: nifi-registry
+          image: docker.io/apache/nifi-registry:1.28.1
+          imagePullPolicy: IfNotPresent
+          env:
+            - {name: NIFI_REGISTRY_WEB_HTTP_PORT, value: "18080"}
+            - {name: NIFI_REGISTRY_WEB_HTTP_HOST, value: "0.0.0.0"}
+          ports:
+            - {containerPort: 18080, name: http}
+          readinessProbe:
+            httpGet: {path: /nifi-registry-api/buckets, port: 18080}
+            initialDelaySeconds: 20
+            periodSeconds: 5
+            failureThreshold: 30
+          resources:
+            requests: {cpu: 200m, memory: 512Mi}
+            limits: {cpu: "1", memory: 2Gi}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: nifi-registry
+  namespace: nifi-demo
+spec:
+  selector: {app: nifi-registry}
+  ports:
+    - {name: http, port: 18080, targetPort: 18080}
+---
+# The operator resolves the registry URL from this object rather than having it hard-coded in
+# every NifiBatchJob. clusterRef is required by the CRD but the batch controller never contacts
+# the cluster -- it only reads the URL off this resource.
+#
+# NOTE THE API VERSION. NiFiKop moved this field: it is spec.uri up to 1.16, and
+# spec.registryClientConfig.uri from 1.17 (v2alpha1). These CRDs declare conversion strategy
+# None, so writing a v1 object to a cluster whose storage version is v2alpha1 gets the
+# top-level `uri` SILENTLY PRUNED -- the object is created, reports no error, and has no URL.
+# Check your cluster with:
+#   kubectl get crd nifiregistryclients.nifi.konpyutaika.com \
+#     -o jsonpath='{range .spec.versions[*]}{.name}=storage:{.storage} {end}'
+#
+# The batch controller reads this as an unstructured object and accepts either location, so it
+# works on both. The manifest still has to match the cluster's storage version.
+apiVersion: nifi.konpyutaika.com/v2alpha1
+kind: NifiRegistryClient
+metadata:
+  name: demo-registry
+  namespace: nifi-demo
+spec:
+  type: registry
+  registryClientConfig:
+    uri: http://nifi-registry.nifi-demo.svc.cluster.local:18080
+  description: Demo flow registry
+  clusterRef:
+    name: demo-cluster
+    namespace: nifi-demo
