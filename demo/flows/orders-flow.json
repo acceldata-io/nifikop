@@ -1,0 +1,405 @@
+{
+ "flowContents": {
+  "identifier": "d1000000-0000-1000-0000-00000000000f",
+  "instanceIdentifier": "d1000000-0000-1000-0000-00000000000f",
+  "name": "orders-batch",
+  "comments": "Demo: copy every object from the raw bucket to the processed bucket.",
+  "position": {
+   "x": 0.0,
+   "y": 0.0
+  },
+  "processGroups": [],
+  "remoteProcessGroups": [],
+  "processors": [
+   {
+    "identifier": "d1000000-0000-1000-0000-000000000101",
+    "instanceIdentifier": "d1000000-0000-1000-0000-000000000101",
+    "name": "ListOrderFiles",
+    "comments": "",
+    "position": {
+     "x": 0.0,
+     "y": 0.0
+    },
+    "type": "org.apache.nifi.processors.aws.s3.ListS3",
+    "bundle": {
+     "group": "org.apache.nifi",
+     "artifact": "nifi-aws-nar",
+     "version": "1.28.1"
+    },
+    "properties": {
+     "Access Key": "#{s3_access_key}",
+     "Secret Key": "#{s3_secret_key}",
+     "Region": "us-east-1",
+     "Endpoint Override URL": "#{s3_endpoint}",
+     "Bucket": "orders-raw"
+    },
+    "propertyDescriptors": {},
+    "style": {},
+    "schedulingPeriod": "0 sec",
+    "schedulingStrategy": "TIMER_DRIVEN",
+    "executionNode": "ALL",
+    "penaltyDuration": "30 sec",
+    "yieldDuration": "1 sec",
+    "bulletinLevel": "WARN",
+    "runDurationMillis": 0,
+    "concurrentlySchedulableTaskCount": 1,
+    "autoTerminatedRelationships": [],
+    "scheduledState": "ENABLED",
+    "retryCount": 0,
+    "retriedRelationships": [],
+    "backoffMechanism": "PENALIZE_FLOWFILE",
+    "maxBackoffPeriod": "10 mins",
+    "componentType": "PROCESSOR",
+    "groupIdentifier": "d1000000-0000-1000-0000-00000000000f"
+   },
+   {
+    "identifier": "d1000000-0000-1000-0000-000000000102",
+    "instanceIdentifier": "d1000000-0000-1000-0000-000000000102",
+    "name": "FetchOrderFile",
+    "comments": "",
+    "position": {
+     "x": 0.0,
+     "y": 0.0
+    },
+    "type": "org.apache.nifi.processors.aws.s3.FetchS3Object",
+    "bundle": {
+     "group": "org.apache.nifi",
+     "artifact": "nifi-aws-nar",
+     "version": "1.28.1"
+    },
+    "properties": {
+     "Access Key": "#{s3_access_key}",
+     "Secret Key": "#{s3_secret_key}",
+     "Region": "us-east-1",
+     "Endpoint Override URL": "#{s3_endpoint}",
+     "Bucket": "${s3.bucket}",
+     "Object Key": "${filename}"
+    },
+    "propertyDescriptors": {},
+    "style": {},
+    "schedulingPeriod": "0 sec",
+    "schedulingStrategy": "TIMER_DRIVEN",
+    "executionNode": "ALL",
+    "penaltyDuration": "30 sec",
+    "yieldDuration": "1 sec",
+    "bulletinLevel": "WARN",
+    "runDurationMillis": 0,
+    "concurrentlySchedulableTaskCount": 1,
+    "autoTerminatedRelationships": [],
+    "scheduledState": "ENABLED",
+    "retryCount": 0,
+    "retriedRelationships": [],
+    "backoffMechanism": "PENALIZE_FLOWFILE",
+    "maxBackoffPeriod": "10 mins",
+    "componentType": "PROCESSOR",
+    "groupIdentifier": "d1000000-0000-1000-0000-00000000000f"
+   },
+   {
+    "identifier": "d1000000-0000-1000-0000-000000000103",
+    "instanceIdentifier": "d1000000-0000-1000-0000-000000000103",
+    "name": "WriteProcessedOrder",
+    "comments": "",
+    "position": {
+     "x": 0.0,
+     "y": 0.0
+    },
+    "type": "org.apache.nifi.processors.aws.s3.PutS3Object",
+    "bundle": {
+     "group": "org.apache.nifi",
+     "artifact": "nifi-aws-nar",
+     "version": "1.28.1"
+    },
+    "properties": {
+     "Access Key": "#{s3_access_key}",
+     "Secret Key": "#{s3_secret_key}",
+     "Region": "us-east-1",
+     "Endpoint Override URL": "#{s3_endpoint}",
+     "Bucket": "orders-processed",
+     "Object Key": "processed-${filename}"
+    },
+    "propertyDescriptors": {},
+    "style": {},
+    "schedulingPeriod": "0 sec",
+    "schedulingStrategy": "TIMER_DRIVEN",
+    "executionNode": "ALL",
+    "penaltyDuration": "30 sec",
+    "yieldDuration": "1 sec",
+    "bulletinLevel": "WARN",
+    "runDurationMillis": 0,
+    "concurrentlySchedulableTaskCount": 1,
+    "autoTerminatedRelationships": [],
+    "scheduledState": "ENABLED",
+    "retryCount": 0,
+    "retriedRelationships": [],
+    "backoffMechanism": "PENALIZE_FLOWFILE",
+    "maxBackoffPeriod": "10 mins",
+    "componentType": "PROCESSOR",
+    "groupIdentifier": "d1000000-0000-1000-0000-00000000000f"
+   }
+  ],
+  "inputPorts": [],
+  "outputPorts": [
+   {
+    "identifier": "d1000000-0000-1000-0000-000000000201",
+    "instanceIdentifier": "d1000000-0000-1000-0000-000000000201",
+    "name": "success",
+    "comments": "",
+    "position": {
+     "x": 0.0,
+     "y": 600.0
+    },
+    "type": "OUTPUT_PORT",
+    "concurrentlySchedulableTaskCount": 1,
+    "scheduledState": "ENABLED",
+    "allowRemoteAccess": false,
+    "componentType": "OUTPUT_PORT",
+    "groupIdentifier": "d1000000-0000-1000-0000-00000000000f"
+   },
+   {
+    "identifier": "d1000000-0000-1000-0000-000000000202",
+    "instanceIdentifier": "d1000000-0000-1000-0000-000000000202",
+    "name": "failure",
+    "comments": "",
+    "position": {
+     "x": 600.0,
+     "y": 600.0
+    },
+    "type": "OUTPUT_PORT",
+    "concurrentlySchedulableTaskCount": 1,
+    "scheduledState": "ENABLED",
+    "allowRemoteAccess": false,
+    "componentType": "OUTPUT_PORT",
+    "groupIdentifier": "d1000000-0000-1000-0000-00000000000f"
+   }
+  ],
+  "connections": [
+   {
+    "identifier": "d1000000-0000-1000-0000-000000000301",
+    "instanceIdentifier": "d1000000-0000-1000-0000-000000000301",
+    "name": "",
+    "source": {
+     "id": "d1000000-0000-1000-0000-000000000101",
+     "type": "PROCESSOR",
+     "groupId": "d1000000-0000-1000-0000-00000000000f",
+     "name": "ListOrderFiles",
+     "comments": "",
+     "instanceIdentifier": "d1000000-0000-1000-0000-000000000101"
+    },
+    "destination": {
+     "id": "d1000000-0000-1000-0000-000000000102",
+     "type": "PROCESSOR",
+     "groupId": "d1000000-0000-1000-0000-00000000000f",
+     "name": "FetchOrderFile",
+     "comments": "",
+     "instanceIdentifier": "d1000000-0000-1000-0000-000000000102"
+    },
+    "selectedRelationships": [
+     "success"
+    ],
+    "backPressureObjectThreshold": 10000,
+    "backPressureDataSizeThreshold": "1 GB",
+    "flowFileExpiration": "0 sec",
+    "prioritizers": [],
+    "bends": [],
+    "labelIndex": 0,
+    "zIndex": 0,
+    "loadBalanceStrategy": "DO_NOT_LOAD_BALANCE",
+    "partitioningAttribute": "",
+    "loadBalanceCompression": "DO_NOT_COMPRESS",
+    "componentType": "CONNECTION",
+    "groupIdentifier": "d1000000-0000-1000-0000-00000000000f"
+   },
+   {
+    "identifier": "d1000000-0000-1000-0000-000000000302",
+    "instanceIdentifier": "d1000000-0000-1000-0000-000000000302",
+    "name": "",
+    "source": {
+     "id": "d1000000-0000-1000-0000-000000000102",
+     "type": "PROCESSOR",
+     "groupId": "d1000000-0000-1000-0000-00000000000f",
+     "name": "FetchOrderFile",
+     "comments": "",
+     "instanceIdentifier": "d1000000-0000-1000-0000-000000000102"
+    },
+    "destination": {
+     "id": "d1000000-0000-1000-0000-000000000103",
+     "type": "PROCESSOR",
+     "groupId": "d1000000-0000-1000-0000-00000000000f",
+     "name": "WriteProcessedOrder",
+     "comments": "",
+     "instanceIdentifier": "d1000000-0000-1000-0000-000000000103"
+    },
+    "selectedRelationships": [
+     "success"
+    ],
+    "backPressureObjectThreshold": 10000,
+    "backPressureDataSizeThreshold": "1 GB",
+    "flowFileExpiration": "0 sec",
+    "prioritizers": [],
+    "bends": [],
+    "labelIndex": 0,
+    "zIndex": 0,
+    "loadBalanceStrategy": "DO_NOT_LOAD_BALANCE",
+    "partitioningAttribute": "",
+    "loadBalanceCompression": "DO_NOT_COMPRESS",
+    "componentType": "CONNECTION",
+    "groupIdentifier": "d1000000-0000-1000-0000-00000000000f"
+   },
+   {
+    "identifier": "d1000000-0000-1000-0000-000000000303",
+    "instanceIdentifier": "d1000000-0000-1000-0000-000000000303",
+    "name": "",
+    "source": {
+     "id": "d1000000-0000-1000-0000-000000000103",
+     "type": "PROCESSOR",
+     "groupId": "d1000000-0000-1000-0000-00000000000f",
+     "name": "WriteProcessedOrder",
+     "comments": "",
+     "instanceIdentifier": "d1000000-0000-1000-0000-000000000103"
+    },
+    "destination": {
+     "id": "d1000000-0000-1000-0000-000000000201",
+     "type": "OUTPUT_PORT",
+     "groupId": "d1000000-0000-1000-0000-00000000000f",
+     "name": "success",
+     "comments": "",
+     "instanceIdentifier": "d1000000-0000-1000-0000-000000000201"
+    },
+    "selectedRelationships": [
+     "success"
+    ],
+    "backPressureObjectThreshold": 10000,
+    "backPressureDataSizeThreshold": "1 GB",
+    "flowFileExpiration": "0 sec",
+    "prioritizers": [],
+    "bends": [],
+    "labelIndex": 0,
+    "zIndex": 0,
+    "loadBalanceStrategy": "DO_NOT_LOAD_BALANCE",
+    "partitioningAttribute": "",
+    "loadBalanceCompression": "DO_NOT_COMPRESS",
+    "componentType": "CONNECTION",
+    "groupIdentifier": "d1000000-0000-1000-0000-00000000000f"
+   },
+   {
+    "identifier": "d1000000-0000-1000-0000-000000000304",
+    "instanceIdentifier": "d1000000-0000-1000-0000-000000000304",
+    "name": "",
+    "source": {
+     "id": "d1000000-0000-1000-0000-000000000102",
+     "type": "PROCESSOR",
+     "groupId": "d1000000-0000-1000-0000-00000000000f",
+     "name": "FetchOrderFile",
+     "comments": "",
+     "instanceIdentifier": "d1000000-0000-1000-0000-000000000102"
+    },
+    "destination": {
+     "id": "d1000000-0000-1000-0000-000000000202",
+     "type": "OUTPUT_PORT",
+     "groupId": "d1000000-0000-1000-0000-00000000000f",
+     "name": "failure",
+     "comments": "",
+     "instanceIdentifier": "d1000000-0000-1000-0000-000000000202"
+    },
+    "selectedRelationships": [
+     "failure"
+    ],
+    "backPressureObjectThreshold": 10000,
+    "backPressureDataSizeThreshold": "1 GB",
+    "flowFileExpiration": "0 sec",
+    "prioritizers": [],
+    "bends": [],
+    "labelIndex": 0,
+    "zIndex": 0,
+    "loadBalanceStrategy": "DO_NOT_LOAD_BALANCE",
+    "partitioningAttribute": "",
+    "loadBalanceCompression": "DO_NOT_COMPRESS",
+    "componentType": "CONNECTION",
+    "groupIdentifier": "d1000000-0000-1000-0000-00000000000f"
+   },
+   {
+    "identifier": "d1000000-0000-1000-0000-000000000305",
+    "instanceIdentifier": "d1000000-0000-1000-0000-000000000305",
+    "name": "",
+    "source": {
+     "id": "d1000000-0000-1000-0000-000000000103",
+     "type": "PROCESSOR",
+     "groupId": "d1000000-0000-1000-0000-00000000000f",
+     "name": "WriteProcessedOrder",
+     "comments": "",
+     "instanceIdentifier": "d1000000-0000-1000-0000-000000000103"
+    },
+    "destination": {
+     "id": "d1000000-0000-1000-0000-000000000202",
+     "type": "OUTPUT_PORT",
+     "groupId": "d1000000-0000-1000-0000-00000000000f",
+     "name": "failure",
+     "comments": "",
+     "instanceIdentifier": "d1000000-0000-1000-0000-000000000202"
+    },
+    "selectedRelationships": [
+     "failure"
+    ],
+    "backPressureObjectThreshold": 10000,
+    "backPressureDataSizeThreshold": "1 GB",
+    "flowFileExpiration": "0 sec",
+    "prioritizers": [],
+    "bends": [],
+    "labelIndex": 0,
+    "zIndex": 0,
+    "loadBalanceStrategy": "DO_NOT_LOAD_BALANCE",
+    "partitioningAttribute": "",
+    "loadBalanceCompression": "DO_NOT_COMPRESS",
+    "componentType": "CONNECTION",
+    "groupIdentifier": "d1000000-0000-1000-0000-00000000000f"
+   }
+  ],
+  "labels": [],
+  "funnels": [],
+  "controllerServices": [],
+  "variables": {},
+  "parameterContextName": "S3Context",
+  "defaultFlowFileExpiration": "0 sec",
+  "defaultBackPressureObjectThreshold": 10000,
+  "defaultBackPressureDataSizeThreshold": "1 GB",
+  "flowFileConcurrency": "UNBOUNDED",
+  "flowFileOutboundPolicy": "STREAM_WHEN_AVAILABLE",
+  "componentType": "PROCESS_GROUP"
+ },
+ "externalControllerServices": {},
+ "parameterContexts": {
+  "S3Context": {
+   "identifier": "d1000000-0000-1000-0000-000000000401",
+   "instanceIdentifier": "d1000000-0000-1000-0000-000000000401",
+   "name": "S3Context",
+   "description": "S3 connection settings, supplied per run",
+   "parameters": [
+    {
+     "name": "s3_access_key",
+     "description": "",
+     "sensitive": true,
+     "provided": false,
+     "value": null
+    },
+    {
+     "name": "s3_secret_key",
+     "description": "",
+     "sensitive": true,
+     "provided": false,
+     "value": null
+    },
+    {
+     "name": "s3_endpoint",
+     "description": "",
+     "sensitive": false,
+     "provided": false,
+     "value": null
+    }
+   ],
+   "inheritedParameterContexts": [],
+   "componentType": "PARAMETER_CONTEXT"
+  }
+ },
+ "parameterProviders": {},
+ "flowEncodingVersion": "1.0"
+}

@@ -1,0 +1,92 @@
+# Runner image for NifiBatchJob on the NiFi 2.x line.
+#
+# The 2.x server image (apache/nifi:2.x) does NOT contain the Stateless engine -- it ships
+# only nifi-stateless-api, an interface with no implementation. The engine ships separately as
+# the nifi-stateless assembly, which is published to Maven Central (though not to the Apache
+# distribution site). This image is built from that assembly.
+#
+# The assembly is ~38 MB and deliberately ships no processor NARs, so this image is roughly an
+# order of magnitude smaller than the 1.x runner. You add only the NARs your flows use.
+#
+# Build:
+#   docker build -f Dockerfile.nifi2 -t <registry>/nifi-stateless-runner:2.7.0 \
+#     docker/nifi-stateless-runner
+ARG NIFI_VERSION=2.7.0
+ARG JRE_IMAGE=eclipse-temurin:21-jre
+
+# ---------------------------------------------------------------------------
+# Stage 1: fetch the assembly and the processor NARs the flows need.
+# ---------------------------------------------------------------------------
+FROM ${JRE_IMAGE} AS fetch
+ARG NIFI_VERSION
+ARG MAVEN_BASE=https://repo1.maven.org/maven2/org/apache/nifi
+
+# NARs baked into the image rather than downloaded at run time. The engine CAN fetch them via
+# its extension client, but that turns every batch run into a network dependency on Maven
+# Central -- unacceptable for a scheduled platform and impossible air-gapped.
+#
+# Add the NARs your flows actually need. Every addition costs image size, so be deliberate:
+# this list is the reason a 2.x runner can be ~250 MB where the 1.x runner is 3 GB.
+ARG NARS="nifi-standard-nar nifi-standard-shared-nar nifi-standard-services-api-nar"
+
+RUN set -eux; \
+    apt-get update && apt-get install -y --no-install-recommends curl unzip && \
+    rm -rf /var/lib/apt/lists/*; \
+    curl -fsSL -o /tmp/stateless.zip \
+      "${MAVEN_BASE}/nifi-stateless-assembly/${NIFI_VERSION}/nifi-stateless-assembly-${NIFI_VERSION}-bin.zip"; \
+    unzip -q /tmp/stateless.zip -d /opt; \
+    mv "/opt/nifi-stateless-${NIFI_VERSION}" /opt/nifi-stateless; \
+    for nar in ${NARS}; do \
+      curl -fsSL -o "/opt/nifi-stateless/extensions/${nar}-${NIFI_VERSION}.nar" \
+        "${MAVEN_BASE}/${nar}/${NIFI_VERSION}/${nar}-${NIFI_VERSION}.nar"; \
+    done
+
+# ---------------------------------------------------------------------------
+# Stage 2: the runtime image.
+# ---------------------------------------------------------------------------
+FROM ${JRE_IMAGE}
+ARG NIFI_VERSION
+
+# envsubst renders sensitive parameters into the dataflow configuration at start-up, so
+# secret values never have to be written into a ConfigMap by the operator.
+# UID/GID 1000 is already taken by the "ubuntu" account in the Temurin base, so nifi gets
+# 1001. Pin it explicitly rather than letting useradd choose: a stable UID is what makes a
+# pod-level runAsUser/fsGroup meaningful, and an image-dependent UID silently breaks it.
+RUN set -eux; \
+    apt-get update && apt-get install -y --no-install-recommends gettext-base && \
+    rm -rf /var/lib/apt/lists/*; \
+    groupadd -r -g 1001 nifi; \
+    useradd -r -u 1001 -g nifi -m -d /home/nifi nifi
+
+ENV NIFI_BATCH_ENGINE_HOME=/opt/nifi-stateless
+ENV STATELESS_HOME=/opt/nifi/stateless
+
+COPY --from=fetch /opt/nifi-stateless /opt/nifi-stateless
+COPY engine.properties.nifi2 ${STATELESS_HOME}/engine.properties
+
+RUN mkdir -p ${STATELESS_HOME}/work ${STATELESS_HOME}/work-warm \
+    && chown -R nifi:nifi ${STATELESS_HOME} /opt/nifi-stateless
+
+# Pre-expand the NAR bundles at BUILD time, exactly as the 1.x runner does and for the same
+# reason: a cold run otherwise spends tens of seconds unpacking archives before any data moves.
+COPY warmup-flow-nifi2.json ${STATELESS_HOME}/warmup-flow.json
+RUN set -eux; \
+    printf 'nifi.stateless.flow.snapshot.file=%s/warmup-flow.json\n' "${STATELESS_HOME}" \
+      > /tmp/warmup-flow.properties; \
+    printf 'nifi.stateless.nar.directory=/opt/nifi-stateless/lib\nnifi.stateless.extensions.directory=/opt/nifi-stateless/extensions\nnifi.stateless.working.directory=%s/work-warm\nnifi.stateless.sensitive.props.key=warmup-only-not-a-secret\n' "${STATELESS_HOME}" \
+      > /tmp/warmup-engine.properties; \
+    java -cp "/opt/nifi-stateless/lib/*:/opt/nifi-stateless/conf" \
+      org.apache.nifi.stateless.bootstrap.RunStatelessFlow \
+      -e /tmp/warmup-engine.properties -f /tmp/warmup-flow.properties; \
+    rm -f /tmp/warmup-engine.properties /tmp/warmup-flow.properties; \
+    chown -R nifi:nifi ${STATELESS_HOME}/work-warm; \
+    du -sh ${STATELESS_HOME}/work-warm
+
+# Copied last so entrypoint edits do not invalidate the expensive pre-expansion layer above.
+COPY entrypoint.sh ${STATELESS_HOME}/entrypoint.sh
+RUN chmod +x ${STATELESS_HOME}/entrypoint.sh \
+    && chown nifi:nifi ${STATELESS_HOME}/entrypoint.sh
+
+USER nifi
+
+ENTRYPOINT ["/opt/nifi/stateless/entrypoint.sh"]

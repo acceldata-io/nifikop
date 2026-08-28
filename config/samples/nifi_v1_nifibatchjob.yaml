@@ -1,0 +1,76 @@
+---
+# A single batch run. The operator creates one Kubernetes Job that executes the versioned
+# dataflow with the Stateless NiFi engine and exits. No NiFi cluster is involved.
+apiVersion: nifi.konpyutaika.com/v1
+kind: NifiBatchJob
+metadata:
+  name: ingest-orders-20260802-p07
+  namespace: nifi
+spec:
+  # Optional. Used only to resolve registry connection details; the run never waits on this
+  # cluster being ready, so an authoring cluster outage cannot stall the batch plane.
+  clusterRef:
+    name: nifi-authoring
+
+  flow:
+    registryClientRef:
+      name: prod-registry
+    bucketId: 6d5f9c1e-3b7a-4f28-9c31-0a1b2c3d4e5f
+    flowId: 9a1c8e2d-7f45-4b90-83ad-1e2f3a4b5c6d
+    # Always pin the version. Resolving "latest" at run time means a registry commit
+    # silently changes what every queued run does.
+    flowVersion: 3
+
+  parameters:
+    - name: run_date
+      context: BatchContext
+      value: "2026-08-02"
+    - name: partition
+      context: BatchContext
+      value: "7"
+    # Sourced values are injected as environment variables and expanded by the runner at
+    # start-up, so they are never written into a ConfigMap.
+    - name: warehouse_password
+      context: BatchContext
+      valueFrom:
+        secretKeyRef:
+          name: warehouse-credentials
+          key: password
+
+  engine:
+    image: your-registry/nifi-stateless-runner:1.28.1
+    imagePullPolicy: IfNotPresent
+    # Any FlowFile reaching this output port rolls the whole session back and fails the run.
+    failurePortNames:
+      - failure
+    transactionThresholds:
+      flowFiles: 1000000
+      bytes: "50 GB"
+      time: "2 hours"
+    # Omit to keep FlowFile content in heap. Set it whenever a run can handle more data
+    # than fits in memory.
+    contentRepositoryStorage: 20Gi
+
+  runPolicy:
+    backoffLimit: 2
+    activeDeadlineSeconds: 7200
+    # Non-negotiable at batch volume: finished Jobs that linger will bloat etcd.
+    ttlSecondsAfterFinished: 3600
+    # At most 4 runs of this flow execute at once; the rest stay Queued.
+    maxConcurrentRuns: 4
+
+  podConfig:
+    serviceAccountName: nifi-batch
+    resourcesRequirements:
+      requests:
+        cpu: "1"
+        memory: 2Gi
+      limits:
+        cpu: "2"
+        memory: 4Gi
+    nodeSelector:
+      workload: batch
+    tolerations:
+      - key: batch
+        operator: Exists
+        effect: NoSchedule

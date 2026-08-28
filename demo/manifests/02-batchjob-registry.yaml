@@ -1,0 +1,38 @@
+# Batch run that pulls its flow from NiFi Registry by version.
+# bucketId/flowId are generated at setup time; scripts/00-setup.sh writes this file.
+apiVersion: nifi.konpyutaika.com/v1
+kind: NifiBatchJob
+metadata:
+  name: orders-batch-001
+  namespace: nifi-demo
+spec:
+  flow:
+    # registryUrl directly, NOT registryClientRef.
+    #
+    # On a cluster whose nifiregistryclients storage version is v2alpha1 (NiFiKop >= 1.17),
+    # a 1.16-based operator build DESTROYS the NifiRegistryClient it is trying to read: its
+    # inherited registry-client controller writes through the v1 endpoint, and structural
+    # pruning silently drops registryClientConfig. Reproduced on this very cluster.
+    # Until the operator is rebased onto 1.17, point at the registry directly.
+    registryUrl: http://nifi-registry.nifi-demo.svc.cluster.local:18080
+    bucketId: __BUCKET_ID__
+    flowId: __FLOW_ID__
+    flowVersion: 1
+  parameters:
+    - {name: s3_endpoint, context: S3Context, value: "http://minio.nifi-demo.svc.cluster.local:9000"}
+    - name: s3_access_key
+      context: S3Context
+      valueFrom: {secretKeyRef: {name: minio-credentials, key: accessKey}}
+    - name: s3_secret_key
+      context: S3Context
+      valueFrom: {secretKeyRef: {name: minio-credentials, key: secretKey}}
+  engine:
+    image: __RUNNER_IMAGE__
+    imagePullPolicy: IfNotPresent
+    failurePortNames: [failure]
+    sensitivePropsKeySecretRef: {name: nifi-batch-sensitive, data: key}
+  runPolicy: {backoffLimit: 0, activeDeadlineSeconds: 600, ttlSecondsAfterFinished: 1800}
+  podConfig:
+    resourcesRequirements:
+      requests: {cpu: 500m, memory: 1Gi}
+      limits: {cpu: "2", memory: 3Gi}

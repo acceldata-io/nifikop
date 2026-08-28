@@ -21,6 +21,9 @@ type ClusterScalingStrategy string
 // DataflowState defines the state of a NifiDataflow.
 type DataflowState string
 
+// BatchJobState defines the state of a NifiBatchJob.
+type BatchJobState string
+
 // DataflowUpdateRequestType defines the type of versioned flow update request.
 type DataflowUpdateRequestType string
 
@@ -321,6 +324,31 @@ const (
 	DrainStrategy ComponentUpdateStrategy = "drain"
 	// DropStrategy leads to shutting down all components and dropping all flowfiles from the flow.
 	DropStrategy ComponentUpdateStrategy = "drop"
+
+	// BatchJobStatePending describes a run that has been accepted but not yet admitted.
+	BatchJobStatePending BatchJobState = "Pending"
+	// BatchJobStateQueued describes a run held back by a concurrency cap. It is a normal,
+	// healthy state: it is how backpressure is expressed rather than by failing the run.
+	BatchJobStateQueued BatchJobState = "Queued"
+	// BatchJobStateRunning describes a run whose Job is executing.
+	BatchJobStateRunning BatchJobState = "Running"
+	// BatchJobStateSucceeded describes a run whose dataflow completed and exited zero.
+	BatchJobStateSucceeded BatchJobState = "Succeeded"
+	// BatchJobStateFailed describes a run that exhausted its retries or hit its deadline.
+	BatchJobStateFailed BatchJobState = "Failed"
+	// BatchJobStateUnknown describes a run whose outcome could not be determined, because its
+	// Job disappeared during a window in which the Job TTL could legitimately have reaped it.
+	// It is terminal and must NEVER be retried automatically: the run may well have succeeded,
+	// and re-running it would double-process data. Resolving it is a human decision.
+	BatchJobStateUnknown BatchJobState = "Unknown"
+	// BatchJobStateScheduling describes a NifiBatchJob that owns a cron schedule and
+	// creates child runs rather than executing a dataflow itself.
+	BatchJobStateScheduling BatchJobState = "Scheduling"
+
+	// BatchJobConditionAdmitted reports whether the run has passed the concurrency gate.
+	BatchJobConditionAdmitted string = "Admitted"
+	// BatchJobConditionCompleted reports whether the run has reached a terminal state.
+	BatchJobConditionCompleted string = "Completed"
 
 	// UserStateCreated describes the status of a NifiUser as created.
 	UserStateCreated UserState = "created"

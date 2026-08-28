@@ -69,8 +69,31 @@ type RequeueConfig struct {
 	DataFlowRequeueInterval            int
 	ConnectionRequeueInterval          int
 	ResourceRequeueInterval            int
+	BatchJobRequeueInterval            int
 	ClusterTaskRequeueIntervals        map[string]int
 	RequeueOffset                      int
+}
+
+// BatchConfig holds the throughput knobs for the NifiBatchJob controller. They are separate
+// from RequeueConfig because they govern concurrency rather than polling cadence.
+type BatchConfig struct {
+	// MaxConcurrentReconciles is how many runs the controller reconciles in parallel.
+	MaxConcurrentReconciles int
+	// MaxConcurrentRuns is the operator-wide cap on simultaneously executing runs.
+	// Zero disables the global cap and leaves only per-flow limits in force.
+	MaxConcurrentRuns int
+}
+
+// NewBatchConfig reads the batch throughput configuration from the environment.
+func NewBatchConfig() *BatchConfig {
+	return &BatchConfig{
+		MaxConcurrentReconciles: util.MustConvertToInt(
+			util.GetEnvWithDefault("BATCH_JOB_MAX_CONCURRENT_RECONCILES", "10"),
+			"BATCH_JOB_MAX_CONCURRENT_RECONCILES"),
+		MaxConcurrentRuns: util.MustConvertToInt(
+			util.GetEnvWithDefault("BATCH_JOB_MAX_CONCURRENT_RUNS", "50"),
+			"BATCH_JOB_MAX_CONCURRENT_RUNS"),
+	}
 }
 
 func NewRequeueConfig() *RequeueConfig {
@@ -89,6 +112,7 @@ func NewRequeueConfig() *RequeueConfig {
 		DataFlowRequeueInterval:            util.MustConvertToInt(util.GetEnvWithDefault("DATAFLOW_REQUEUE_INTERVAL", "15"), "DATAFLOW_REQUEUE_INTERVAL"),
 		ConnectionRequeueInterval:          util.MustConvertToInt(util.GetEnvWithDefault("CONNECTION_REQUEUE_INTERVAL", "15"), "CONNECTION_REQUEUE_INTERVAL"),
 		ResourceRequeueInterval:            util.MustConvertToInt(util.GetEnvWithDefault("RESOURCE_REQUEUE_INTERVAL", "15"), "RESOURCE_REQUEUE_INTERVAL"),
+		BatchJobRequeueInterval:            util.MustConvertToInt(util.GetEnvWithDefault("BATCH_JOB_REQUEUE_INTERVAL", "10"), "BATCH_JOB_REQUEUE_INTERVAL"),
 		RequeueOffset:                      util.MustConvertToInt(util.GetEnvWithDefault("REQUEUE_OFFSET", "0"), "REQUEUE_OFFSET"),
 	}
 }

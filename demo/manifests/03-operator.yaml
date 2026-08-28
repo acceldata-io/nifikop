@@ -1,0 +1,106 @@
+# The NifiBatchJob operator, running IN the cluster.
+#
+# It previously ran as a local process backgrounded by the setup script. That was wrong for a
+# demo: the process dies when the shell that started it exits, and when the operator is gone
+# every run sits in Pending forever with no visible reason. Running it in-cluster means it
+# survives your terminal, restarts on its own if it crashes, and is inspectable the same way as
+# anything else -- `kubectl get pods -n nifi-demo`.
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: nifibatchjob-operator
+  namespace: nifi-demo
+---
+# Cluster-scoped because the operator watches CRDs and reads them across the API. The demo
+# narrows the blast radius with WATCH_NAMESPACE instead.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: nifibatchjob-operator
+rules:
+  - apiGroups: ["nifi.konpyutaika.com"]
+    resources: ["*"]
+    verbs: ["get", "list", "watch", "create", "update", "patch", "delete"]
+  - apiGroups: ["batch"]
+    resources: ["jobs"]
+    verbs: ["get", "list", "watch", "create", "update", "patch", "delete"]
+  - apiGroups: ["batch"]
+    resources: ["jobs/status"]
+    verbs: ["get"]
+  - apiGroups: [""]
+    resources: ["configmaps", "secrets", "pods", "services", "events", "persistentvolumeclaims"]
+    verbs: ["get", "list", "watch", "create", "update", "patch", "delete"]
+  - apiGroups: ["apps"]
+    resources: ["deployments", "statefulsets", "replicasets"]
+    verbs: ["get", "list", "watch"]
+  - apiGroups: ["policy"]
+    resources: ["poddisruptionbudgets"]
+    verbs: ["get", "list", "watch", "create", "update", "patch", "delete"]
+  - apiGroups: ["cert-manager.io"]
+    resources: ["certificates", "issuers"]
+    verbs: ["get", "list", "watch", "create", "update", "patch", "delete"]
+  - apiGroups: ["apiextensions.k8s.io"]
+    resources: ["customresourcedefinitions"]
+    verbs: ["get", "list", "watch"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: nifibatchjob-operator
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: nifibatchjob-operator
+subjects:
+  - kind: ServiceAccount
+    name: nifibatchjob-operator
+    namespace: nifi-demo
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: nifibatchjob-operator
+  namespace: nifi-demo
+  labels: {app: nifibatchjob-operator}
+spec:
+  replicas: 1
+  selector:
+    matchLabels: {app: nifibatchjob-operator}
+  template:
+    metadata:
+      labels: {app: nifibatchjob-operator}
+    spec:
+      serviceAccountName: nifibatchjob-operator
+      containers:
+        - name: manager
+          image: localhost/nifikop-batch:demo
+          imagePullPolicy: IfNotPresent
+          args:
+            - --webhook-enabled=false
+            - --leader-elect=false
+            - --health-probe-bind-address=:8081
+          env:
+            # Scopes the operator to the demo namespace. Without this it would watch the whole
+            # cluster, which is more than the demo needs.
+            - {name: WATCH_NAMESPACE, value: nifi-demo}
+            - {name: POD_NAME, value: nifibatchjob-operator}
+            - {name: OPERATOR_NAME, value: nifibatchjob-operator}
+            - {name: LOG_LEVEL, value: Info}
+            - {name: LOG_ENCODING, value: console}
+            # Operator-wide cap. The per-flow cap on each NifiBatchJob is the one the scale
+            # demo exercises; this is the backstop that stops one pipeline starving the rest.
+            - {name: BATCH_JOB_MAX_CONCURRENT_RUNS, value: "100"}
+            - {name: BATCH_JOB_MAX_CONCURRENT_RECONCILES, value: "10"}
+            # Faster than the default so state changes are visible while presenting.
+            - {name: BATCH_JOB_REQUEUE_INTERVAL, value: "5"}
+          livenessProbe:
+            httpGet: {path: /healthz, port: 8081}
+            initialDelaySeconds: 20
+            periodSeconds: 20
+          readinessProbe:
+            httpGet: {path: /readyz, port: 8081}
+            initialDelaySeconds: 10
+            periodSeconds: 10
+          resources:
+            requests: {cpu: 100m, memory: 128Mi}
+            limits: {cpu: "1", memory: 512Mi}

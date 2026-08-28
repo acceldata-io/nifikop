@@ -17,6 +17,7 @@ limitations under the License.
 package main
 
 import (
+	"context"
 	"crypto/tls"
 	"flag"
 	"fmt"
@@ -45,6 +46,7 @@ import (
 	nifiv1alpha1 "github.com/konpyutaika/nifikop/api/v1alpha1"
 	v1alpha1 "github.com/konpyutaika/nifikop/api/v1alpha1"
 	"github.com/konpyutaika/nifikop/internal/controller"
+	"github.com/konpyutaika/nifikop/pkg/batch/admission"
 	"github.com/konpyutaika/nifikop/pkg/common"
 	//+kubebuilder:scaffold:imports
 )
@@ -308,6 +310,29 @@ func main() {
 		RequeueOffset:   multipliers.RequeueOffset,
 	}).SetupWithManager(mgr); err != nil {
 		logger.Error("unable to create controller", zap.String("controller", "NifiResource"), zap.Error(err))
+		os.Exit(1)
+	}
+
+	batchConfig := common.NewBatchConfig()
+	// The gate counts active runs with a field-indexed List, so the index must exist before
+	// the cache starts serving.
+	if err = admission.RegisterIndexes(context.Background(), mgr); err != nil {
+		logger.Error("unable to register batch job indexes", zap.Error(err))
+		os.Exit(1)
+	}
+
+	if err = (&controller.NifiBatchJobReconciler{
+		Client:                  mgr.GetClient(),
+		DirectClient:            mgr.GetAPIReader(),
+		Log:                     *logger.Named("controller").Named("NifiBatchJob"),
+		Scheme:                  mgr.GetScheme(),
+		Recorder:                mgr.GetEventRecorderFor("nifi-batch-job"),
+		RequeueInterval:         multipliers.BatchJobRequeueInterval,
+		RequeueOffset:           multipliers.RequeueOffset,
+		MaxConcurrentReconciles: batchConfig.MaxConcurrentReconciles,
+		Gate:                    admission.NewGate(batchConfig.MaxConcurrentRuns),
+	}).SetupWithManager(mgr); err != nil {
+		logger.Error("unable to create controller", zap.String("controller", "NifiBatchJob"), zap.Error(err))
 		os.Exit(1)
 	}
 

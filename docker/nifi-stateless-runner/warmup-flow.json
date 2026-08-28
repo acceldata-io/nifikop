@@ -1,0 +1,130 @@
+{
+  "flowContents": {
+    "identifier": "1f8b1a10-0000-1000-0000-000000000001",
+    "instanceIdentifier": "1f8b1a10-0000-1000-0000-0000000000a1",
+    "name": "batch-smoke",
+    "comments": "",
+    "position": { "x": 0.0, "y": 0.0 },
+    "processGroups": [],
+    "remoteProcessGroups": [],
+    "processors": [
+      {
+        "identifier": "1f8b1a10-0000-1000-0000-000000000002",
+        "instanceIdentifier": "1f8b1a10-0000-1000-0000-0000000000a2",
+        "name": "GenerateOrders",
+        "comments": "",
+        "position": { "x": 0.0, "y": 0.0 },
+        "type": "org.apache.nifi.processors.standard.GenerateFlowFile",
+        "bundle": {
+          "group": "org.apache.nifi",
+          "artifact": "nifi-standard-nar",
+          "version": "1.28.1"
+        },
+        "properties": {
+          "File Size": "0B",
+          "Batch Size": "3",
+          "Data Format": "Text",
+          "Unique FlowFiles": "false",
+          "generate-ff-custom-text": "order-${nifi.stateless.run.marker}"
+        },
+        "propertyDescriptors": {},
+        "style": {},
+        "schedulingPeriod": "0 sec",
+        "schedulingStrategy": "TIMER_DRIVEN",
+        "executionNode": "ALL",
+        "penaltyDuration": "30 sec",
+        "yieldDuration": "1 sec",
+        "bulletinLevel": "WARN",
+        "runDurationMillis": 0,
+        "concurrentlySchedulableTaskCount": 1,
+        "autoTerminatedRelationships": [],
+        "scheduledState": "ENABLED",
+        "retryCount": 0,
+        "retriedRelationships": [],
+        "backoffMechanism": "PENALIZE_FLOWFILE",
+        "maxBackoffPeriod": "10 mins",
+        "componentType": "PROCESSOR",
+        "groupIdentifier": "1f8b1a10-0000-1000-0000-000000000001"
+      }
+    ],
+    "inputPorts": [],
+    "outputPorts": [
+      {
+        "identifier": "1f8b1a10-0000-1000-0000-000000000003",
+        "instanceIdentifier": "1f8b1a10-0000-1000-0000-0000000000a3",
+        "name": "success",
+        "comments": "",
+        "position": { "x": 0.0, "y": 300.0 },
+        "type": "OUTPUT_PORT",
+        "concurrentlySchedulableTaskCount": 1,
+        "scheduledState": "ENABLED",
+        "allowRemoteAccess": false,
+        "componentType": "OUTPUT_PORT",
+        "groupIdentifier": "1f8b1a10-0000-1000-0000-000000000001"
+      },
+      {
+        "identifier": "1f8b1a10-0000-1000-0000-000000000005",
+        "instanceIdentifier": "1f8b1a10-0000-1000-0000-0000000000a5",
+        "name": "failure",
+        "comments": "",
+        "position": { "x": 400.0, "y": 300.0 },
+        "type": "OUTPUT_PORT",
+        "concurrentlySchedulableTaskCount": 1,
+        "scheduledState": "ENABLED",
+        "allowRemoteAccess": false,
+        "componentType": "OUTPUT_PORT",
+        "groupIdentifier": "1f8b1a10-0000-1000-0000-000000000001"
+      }
+    ],
+    "connections": [
+      {
+        "identifier": "1f8b1a10-0000-1000-0000-000000000004",
+        "instanceIdentifier": "1f8b1a10-0000-1000-0000-0000000000a4",
+        "name": "",
+        "source": {
+          "id": "1f8b1a10-0000-1000-0000-000000000002",
+          "type": "PROCESSOR",
+          "groupId": "1f8b1a10-0000-1000-0000-000000000001",
+          "name": "GenerateOrders",
+          "comments": "",
+          "instanceIdentifier": "1f8b1a10-0000-1000-0000-0000000000a2"
+        },
+        "destination": {
+          "id": "1f8b1a10-0000-1000-0000-000000000003",
+          "type": "OUTPUT_PORT",
+          "groupId": "1f8b1a10-0000-1000-0000-000000000001",
+          "name": "success",
+          "comments": "",
+          "instanceIdentifier": "1f8b1a10-0000-1000-0000-0000000000a3"
+        },
+        "selectedRelationships": ["success"],
+        "backPressureObjectThreshold": 10000,
+        "backPressureDataSizeThreshold": "1 GB",
+        "flowFileExpiration": "0 sec",
+        "prioritizers": [],
+        "bends": [],
+        "labelIndex": 0,
+        "zIndex": 0,
+        "loadBalanceStrategy": "DO_NOT_LOAD_BALANCE",
+        "partitioningAttribute": "",
+        "loadBalanceCompression": "DO_NOT_COMPRESS",
+        "componentType": "CONNECTION",
+        "groupIdentifier": "1f8b1a10-0000-1000-0000-000000000001"
+      }
+    ],
+    "labels": [],
+    "funnels": [],
+    "controllerServices": [],
+    "variables": {},
+    "defaultFlowFileExpiration": "0 sec",
+    "defaultBackPressureObjectThreshold": 10000,
+    "defaultBackPressureDataSizeThreshold": "1 GB",
+    "flowFileConcurrency": "UNBOUNDED",
+    "flowFileOutboundPolicy": "STREAM_WHEN_AVAILABLE",
+    "componentType": "PROCESS_GROUP"
+  },
+  "externalControllerServices": {},
+  "parameterContexts": {},
+  "parameterProviders": {},
+  "flowEncodingVersion": "1.0"
+}
