@@ -1,0 +1,138 @@
+apiVersion: nifi.konpyutaika.com/v1alpha1
+kind: NifiCluster
+metadata:
+  name: nifi-v1alpha1-pod-options
+spec:
+  clusterImage: apache/nifi:1.23.2
+  zkAddress: "zookeeper.zookeeper:2181"
+  zkPath: /nifi-v1alpha1-pod-options
+  oneNifiNodePerNode: true
+
+  service:
+    headlessEnabled: true
+
+  # v1alpha1 pod-level options.
+  # NOTE: v1alpha1 does not have readinessProbe/livenessProbe in spec.pod.
+  pod:
+    annotations:
+      example.com/pod-annotation: "enabled"
+    labels:
+      example.com/pod-label: "nifi"
+    hostAliases:
+      - ip: "10.10.10.10"
+        hostnames:
+          - "global-alias.local"
+
+  initContainers:
+    - name: init-permissions
+      image: busybox:1.36
+      command: ["sh", "-c", "echo init && ls -la /opt/nifi/nifi-current"]
+
+  sidecarConfigs:
+    - name: app-log-sidecar
+      image: busybox:1.36
+      args: ["tail", "-n+1", "-F", "/var/log/nifi-app.log"]
+      volumeMounts:
+        - name: logs
+          mountPath: /var/log
+
+  # v1alpha1 supports additionalSharedEnvs only.
+  readOnlyConfig:
+    additionalSharedEnvs:
+      - name: SHARED_ENV
+        value: "true"
+
+  topologySpreadConstraints:
+    - maxSkew: 1
+      topologyKey: topology.kubernetes.io/zone
+      whenUnsatisfiable: ScheduleAnyway
+      labelSelector:
+        matchLabels:
+          app: nifi
+
+  nodeConfigGroups:
+    default_group:
+      imagePullPolicy: IfNotPresent
+      isNode: true
+      runAsUser: 1000
+      fsGroup: 1000
+      serviceAccountName: default
+
+      resourcesRequirements:
+        limits:
+          cpu: "2"
+          memory: 3Gi
+        requests:
+          cpu: "1"
+          memory: 1Gi
+
+      imagePullSecrets:
+        - name: regcred
+
+      nodeSelector:
+        nodepool: nifi
+
+      tolerations:
+        - key: dedicated
+          operator: Equal
+          value: nifi
+          effect: NoSchedule
+
+      podMetadata:
+        annotations:
+          example.com/node-annotation: "true"
+        labels:
+          app: nifi
+          tier: processing
+
+      hostAliases:
+        - ip: "10.10.10.10"
+          hostnames:
+            - "node-alias.local"
+
+      priorityClassName: high-priority
+
+      nodeAffinity:
+        requiredDuringSchedulingIgnoredDuringExecution:
+          nodeSelectorTerms:
+            - matchExpressions:
+                - key: nodepool
+                  operator: In
+                  values: ["nifi"]
+
+      externalVolumeConfigs:
+        - name: custom-secret
+          mountPath: /opt/nifi/custom-secret
+          readOnly: true
+          secret:
+            secretName: nifi-custom-secret
+        - name: logs-share
+          mountPath: /var/log
+          emptyDir: {}
+
+      storageConfigs:
+        - name: logs
+          mountPath: /opt/nifi/nifi-current/logs
+          pvcSpec:
+            accessModes:
+              - ReadWriteOnce
+            storageClassName: standard
+            resources:
+              requests:
+                storage: 10Gi
+
+  nodes:
+    - id: 0
+      nodeConfigGroup: default_group
+
+  listenersConfig:
+    internalListeners:
+      - type: https
+        name: https
+        containerPort: 8443
+      - type: cluster
+        name: cluster
+        containerPort: 6007
+      - type: s2s
+        name: s2s
+        containerPort: 10000

@@ -1,0 +1,64 @@
+# A minimal, readable NifiBatchJob.
+#
+# This is the SAME run the demo submits (see 02-batchjob-registry.yaml), but with every value
+# spelled out instead of templated with __PLACEHOLDERS__. Read it top to bottom to understand
+# the four things a batch job needs: which flow, what values, how to run it, and its limits.
+#
+# One NifiBatchJob  ==  one Kubernetes Job  ==  one short-lived NiFi pod that runs the flow and
+# exits. There is no NiFi cluster, no StatefulSet, no ZooKeeper, no web UI -- just like a Spark
+# job.
+#
+# Run it AFTER ./00-setup.sh (which stands up MinIO + NiFi Registry and registers the flow):
+#
+#   # setup writes the two generated ids you need below -- copy them into bucketId / flowId:
+#   cat /tmp/nifi-demo-state.env          # -> BUCKET_ID=...  FLOW_ID=...
+#
+#   kubectl --context kind-kind-cluster apply -f demo/manifests/simple-batchjob.yaml
+#   kubectl --context kind-kind-cluster -n nifi-demo get nbj orders-once -w
+---
+apiVersion: nifi.konpyutaika.com/v1
+kind: NifiBatchJob
+metadata:
+  name: orders-once
+  namespace: nifi-demo
+spec:
+  # 1) WHICH FLOW TO RUN.
+  #    The flow lives in NiFi Registry, versioned, and is referenced by id -- like a Spark JAR.
+  flow:
+    registryUrl: http://nifi-registry.nifi-demo.svc.cluster.local:18080
+    bucketId: 00000000-0000-0000-0000-000000000000   # <- BUCKET_ID from /tmp/nifi-demo-state.env
+    flowId: 11111111-1111-1111-1111-111111111111     # <- FLOW_ID   from /tmp/nifi-demo-state.env
+    flowVersion: 1                                   # always pin the version
+
+  # 2) VALUES THE FLOW NEEDS AT RUN TIME.
+  #    The demo flow (ListS3 -> FetchS3Object -> PutS3Object) reads these three parameters.
+  #    The endpoint is plain text; the keys come from a Secret and are never written to a
+  #    ConfigMap -- they are injected into the pod as env vars and expanded at start-up.
+  parameters:
+    - name: s3_endpoint
+      context: S3Context
+      value: http://minio.nifi-demo.svc.cluster.local:9000
+    - name: s3_access_key
+      context: S3Context
+      valueFrom:
+        secretKeyRef: {name: minio-credentials, key: accessKey}
+    - name: s3_secret_key
+      context: S3Context
+      valueFrom:
+        secretKeyRef: {name: minio-credentials, key: secretKey}
+
+  # 3) HOW TO RUN IT.
+  engine:
+    image: localhost/nifi-stateless-runner:1.28.1-warm
+    imagePullPolicy: IfNotPresent
+    # A FlowFile reaching an output port with this name rolls the whole session back and
+    # fails the run. This is what turns a partial batch into a clean, retryable failure.
+    failurePortNames: [failure]
+    # Key that decrypts the flow's sensitive properties.
+    sensitivePropsKeySecretRef: {name: nifi-batch-sensitive, data: key}
+
+  # 4) LIMITS (optional -- sane defaults apply if you omit runPolicy entirely).
+  runPolicy:
+    backoffLimit: 0                 # don't retry; fail fast
+    activeDeadlineSeconds: 600      # give up after 10 minutes
+    ttlSecondsAfterFinished: 1800   # delete the finished Job 30 minutes after it ends
