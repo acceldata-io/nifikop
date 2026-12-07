@@ -169,12 +169,7 @@ func (r *Reconciler) pod(node v1.Node, nodeConfig *v1.NodeConfig, pvcs []corev1.
 			util.MergeAnnotations(anntotationsToMerge...), r.NifiCluster,
 		),
 		Spec: corev1.PodSpec{
-			SecurityContext: &corev1.PodSecurityContext{
-				RunAsUser:      nodeConfig.GetRunAsUser(),
-				RunAsNonRoot:   func(b bool) *bool { return &b }(true),
-				FSGroup:        nodeConfig.GetFSGroup(),
-				SeccompProfile: seccompProfile,
-			},
+			SecurityContext:               podSecurityContext(r.NifiCluster.Spec.Pod, nodeConfig, seccompProfile),
 			InitContainers:                podInitContainers,
 			Affinity:                      aff,
 			TopologySpreadConstraints:     r.NifiCluster.Spec.TopologySpreadConstraints,
@@ -578,6 +573,22 @@ func (r *Reconciler) injectAdditionalEnvVars(containers []corev1.Container) (inj
 		injectedContainers = append(injectedContainers, container)
 	}
 	return
+}
+
+func podSecurityContext(podPolicy v1.PodPolicy, nodeConfig *v1.NodeConfig, seccompProfile *corev1.SeccompProfile) *corev1.PodSecurityContext {
+	runAsUser := nodeConfig.GetRunAsUser()
+	fsGroup := nodeConfig.GetFSGroup()
+	if podPolicy.OmitDefaultSecurityIds {
+		runAsUser = nodeConfig.RunAsUser
+		fsGroup = nodeConfig.FSGroup
+	}
+
+	return &corev1.PodSecurityContext{
+		RunAsUser:      runAsUser,
+		RunAsNonRoot:   util.BoolPointer(true),
+		FSGroup:        fsGroup,
+		SeccompProfile: seccompProfile,
+	}
 }
 
 func (r *Reconciler) injectAdditionalSecurityContext(nodeConfig *v1.NodeConfig, containers []corev1.Container) (injectedContainers []corev1.Container) {

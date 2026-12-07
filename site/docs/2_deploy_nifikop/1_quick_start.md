@@ -180,3 +180,11 @@ helm install nifikop \
     --set namespaces={"nifi"} \
     --set runAsUser=$uid
 ```
+
+By default the operator sets `runAsUser` and `fsGroup` to `1000` on the nifi pods, which the restricted SCC rejects. Set `spec.pod.omitDefaultSecurityIds: true` on the `NifiCluster` to leave them unset so OpenShift assigns them from the namespace range:
+
+```yaml
+spec:
+  pod:
+    omitDefaultSecurityIds: true
+```

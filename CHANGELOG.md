@@ -2,6 +2,8 @@
 
 ### Added
 
+- **[Operator/NifiCluster]** Added `spec.pod.omitDefaultSecurityIds` to not set the default `runAsUser` and `fsGroup` (1000) on nifi pods, so the platform can assign them (e.g. OpenShift restricted SCC).
+
 ### Changed
 
 ### Fixed Bugs

@@ -4466,6 +4466,8 @@ spec:
                         format: int32
                         type: integer
                     type: object
+                  omitDefaultSecurityIds:
+                    type: boolean
                   readinessProbe:
                     properties:
                       exec:
