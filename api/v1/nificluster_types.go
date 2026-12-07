@@ -181,6 +181,9 @@ type PodPolicy struct {
 	// Override the default liveness probe settings
 	// +optional
 	LivenessProbe *corev1.Probe `json:"livenessProbe,omitempty"`
+	// Don't set the default runAsUser and fsGroup (1000) on nifi pods, so the platform can assign them (e.g. OpenShift restricted SCC)
+	// +optional
+	OmitDefaultSecurityIds bool `json:"omitDefaultSecurityIds,omitempty"`
 }
 
 // rollingUpgradeConfig specifies the rolling upgrade config for the cluster
